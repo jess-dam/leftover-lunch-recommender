@@ -7,3 +7,4 @@ This repo consists of three features:
 - `recommender`: A LLM-based API that, based on a list of ingredients, can suggest a recipe, based on the context from the RAG DB built by the previous features
 
 currently only experimenting locally, will be dockerising this soon
+# leftover-lunch-recommender
