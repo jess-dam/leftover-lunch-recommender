@@ -8,7 +8,7 @@ def main(query: str):
     validity_res: ChatResponse = chat(model=MODEL, messages=[
     {
         'role': 'user',
-        'content': f"Does this statement contain only valid food ingredients? If it does not, your job is to return the word 'False', otherwise returning the word 'True'."
+        'content': "Does this statement contain only valid food ingredients? If it does not, your job is to return the word 'False', otherwise returning the word 'True'."
     },
     ])
 
