@@ -1,6 +1,12 @@
 import requests
 from bs4 import BeautifulSoup
 from pydantic import BaseModel
+import uuid
+import hashlib
+
+"""
+This script scrapes the BBC Budget Recipes page and saves the recipes to a database.
+"""
 
 PARENT_URL = "https://www.bbc.co.uk"
 BUDGET_RECIPES_SUBPATH = "/food/budget"
@@ -9,7 +15,6 @@ FEATURED_RECIPES_SUBPATH = "/food/recipes"
 class RecipeMetadata(BaseModel):
     prep_time: str;
     cook_time: str;
-    total_time: str;
     servings: str;
     dietary_info: list[str];
 
@@ -19,14 +24,15 @@ class RecipeContent(BaseModel):
     ingredients: list[str];
     instructions: list[str];
     recipe_url: str;
-    recipe_id: str;
+    recipe_id: uuid.UUID;
     details: RecipeMetadata | None;
     source: str;
 
-def scrape_recipe(recipe_url: str):
+def scrape_recipe(recipe_url: str, recipe_id: uuid.UUID):
     print('Scraping recipe: ', recipe_url)
     res = requests.get(recipe_url)
     soup = BeautifulSoup(res.text, 'html.parser')
+    recipe_name = soup.find('h1').text
     recipe_ingredients_container = soup.find('div', attrs={'data-testid': 'recipe-ingredients'})
     recipe_ingredients = [li.get_text() for li in recipe_ingredients_container.find_all('li')]
 
@@ -60,10 +66,12 @@ def scrape_recipe(recipe_url: str):
         details=metadata,
         source=PARENT_URL)
 
+    print(recipe)
+
     return recipe
 
-def create_uuid_from_url(parent_url: str, recipe_url: str):
-    hex_string = hashlib.md5(val.encode("UTF-8")).hexdigest()
+def create_uuid_from_url(recipe_url: str):
+    hex_string = hashlib.md5(recipe_url.encode("UTF-8")).hexdigest()
     return uuid.UUID(hex=hex_string)
 
 def main():
@@ -76,19 +84,17 @@ def main():
     links = soup.find_all('a', href=re.compile('recipes/'))[:100]
 
     for link in links:
+        recipe_id = create_uuid_from_url(PARENT_URL + link.get('href'))
+
         # TODO: Check if the recipe has already been scraped for the given recipe_id
 
         # TODO: if the recipe has already been scraped, skip it
 
         # Scrape it and save the recipe to the database
-        recipe_id = link.get('href').split('/')[-2]
-        recipe_url = link.get('href')
-        recipe_name = link.text
+        url_subpath = link.get('href')
+        print(url_subpath)
 
-    
-    scrape_recipe(PARENT_URL + links[0].get('href'))
-
-
+        scrape_recipe(PARENT_URL + url_subpath, recipe_id)
 
 if __name__ == "__main__":
     main()
