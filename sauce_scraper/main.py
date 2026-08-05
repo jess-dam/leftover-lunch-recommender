@@ -1,8 +1,9 @@
 import requests
 from bs4 import BeautifulSoup
-from pydantic import BaseModel
 import uuid
 import hashlib
+from db.chroma import save_recipe
+from models import RecipeContent, RecipeMetadata
 
 """
 This script scrapes the BBC Budget Recipes page and saves the recipes to a database.
@@ -11,22 +12,6 @@ This script scrapes the BBC Budget Recipes page and saves the recipes to a datab
 PARENT_URL = "https://www.bbc.co.uk"
 BUDGET_RECIPES_SUBPATH = "/food/budget"
 FEATURED_RECIPES_SUBPATH = "/food/recipes"
-
-class RecipeMetadata(BaseModel):
-    prep_time: str;
-    cook_time: str;
-    servings: str;
-    dietary_info: list[str];
-
-
-class RecipeContent(BaseModel):
-    name: str;
-    ingredients: list[str];
-    instructions: list[str];
-    recipe_url: str;
-    recipe_id: uuid.UUID;
-    details: RecipeMetadata | None;
-    source: str;
 
 def scrape_recipe(recipe_url: str, recipe_id: uuid.UUID):
     print('Scraping recipe: ', recipe_url)
@@ -61,14 +46,13 @@ def scrape_recipe(recipe_url: str, recipe_id: uuid.UUID):
         name=recipe_name, 
         ingredients=recipe_ingredients, 
         instructions=recipe_instructions, 
-        recipe_url=recipe_url, 
-        recipe_id=recipe_id, 
+        url=recipe_url, 
+        id=recipe_id, 
         details=metadata,
         source=PARENT_URL)
 
-    print(recipe)
-
     return recipe
+
 
 def create_uuid_from_url(recipe_url: str):
     hex_string = hashlib.md5(recipe_url.encode("UTF-8")).hexdigest()
@@ -83,18 +67,20 @@ def main():
     # work out which links are recipes, by removing links that do nor contain the word "recipes"
     links = soup.find_all('a', href=re.compile('recipes/'))[:100]
 
+    print(f'Found {len(links)} recipe links')
+
     for link in links:
-        recipe_id = create_uuid_from_url(PARENT_URL + link.get('href'))
-
-        # TODO: Check if the recipe has already been scraped for the given recipe_id
-
-        # TODO: if the recipe has already been scraped, skip it
-
         # Scrape it and save the recipe to the database
+        # If there is already a recipe in the database with the same id, chroma will silently skip it
+        recipe_id = create_uuid_from_url(PARENT_URL + link.get('href'))
         url_subpath = link.get('href')
-        print(url_subpath)
 
-        scrape_recipe(PARENT_URL + url_subpath, recipe_id)
+        try:
+            recipe = scrape_recipe(PARENT_URL + url_subpath, recipe_id)
+            save_recipe(recipe)
+            print(f'Saved recipe {recipe.name}')
+        except Exception as e:
+            print(f'Error saving recipe {recipe.name}: {e}')
 
 if __name__ == "__main__":
     main()
